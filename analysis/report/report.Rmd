@@ -56,7 +56,6 @@ knit: (function(input, ...) { d <- dirname(input); while (!file.exists(file.path
 ---
 
 ```{r include=F, echo=F}
-rm(list = ls())
 options(
   knitr.kable.NA = "", dplyr.summarise.inform = FALSE,
   dplyr.print_max = 1e9, knitr.table.format = "latex"
@@ -73,7 +72,6 @@ opts_chunk$set(
   results = "asis", dev = "pdf",
   cache.path = "cache/"
 )
-# source(here::here("analysis/scripts/zz.tools.R"))
 options(scipen = 1, digits = 3)
 ```
 
@@ -582,7 +580,8 @@ RNGkind("L'Ecuyer-CMRG")
 set.seed(20260310)
 
 raw_results <- run_simulation(
-  scenarios, n_sim = 1500,
+  scenarios,
+  n_sim = 1500,
   rng_state_path = here::here(
     "analysis/data/derived_data/rng_states.rds"
   )
@@ -772,29 +771,41 @@ kable(
 sim_summary_alt |>
   mutate(
     method = factor(method,
-      levels = c("ignore_site", "fixed_site",
-                 "random_site"),
+      levels = c(
+        "ignore_site", "fixed_site",
+        "random_site"
+      ),
       labels = c("Ignore", "Fixed", "Random")
     ),
     k = ifelse(grepl("K10", scenario), "K = 10", "K = 30"),
     scenario_short = str_remove(scenario, "K\\d+_")
   ) |>
-  ggplot(aes(x = scenario_short, y = bias,
-             shape = method, linetype = method,
-             group = method)) +
+  ggplot(aes(
+    x = scenario_short, y = bias,
+    shape = method, linetype = method,
+    group = method
+  )) +
   geom_point(size = 2) +
   geom_line() +
-  geom_hline(yintercept = 0, linetype = "dashed",
-             color = "grey50") +
+  geom_hline(
+    yintercept = 0, linetype = "dashed",
+    color = "grey50"
+  ) +
   facet_wrap(~k) +
   scale_shape_manual(values = c(16, 17, 15)) +
-  scale_linetype_manual(values = c("solid", "dashed",
-                                   "dotted")) +
-  labs(x = NULL, y = "Bias",
-       shape = "Method", linetype = "Method") +
+  scale_linetype_manual(values = c(
+    "solid", "dashed",
+    "dotted"
+  )) +
+  labs(
+    x = NULL, y = "Bias",
+    shape = "Method", linetype = "Method"
+  ) +
   theme_minimal(base_size = 10) +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1,
-                                   size = 7))
+  theme(axis.text.x = element_text(
+    angle = 45, hjust = 1,
+    size = 7
+  ))
 ```
 
 ## Power and coverage
@@ -803,8 +814,10 @@ sim_summary_alt |>
 p_data <- sim_summary_alt |>
   mutate(
     method = factor(method,
-      levels = c("ignore_site", "fixed_site",
-                 "random_site"),
+      levels = c(
+        "ignore_site", "fixed_site",
+        "random_site"
+      ),
       labels = c("Ignore", "Fixed", "Random")
     ),
     k = ifelse(grepl("K10", scenario), "K = 10", "K = 30"),
@@ -812,38 +825,56 @@ p_data <- sim_summary_alt |>
   )
 
 p1 <- p_data |>
-  ggplot(aes(x = scenario_short, y = power,
-             shape = method, linetype = method,
-             group = method)) +
+  ggplot(aes(
+    x = scenario_short, y = power,
+    shape = method, linetype = method,
+    group = method
+  )) +
   geom_point(size = 2) +
   geom_line() +
   facet_wrap(~k) +
   scale_shape_manual(values = c(16, 17, 15)) +
-  scale_linetype_manual(values = c("solid", "dashed",
-                                   "dotted")) +
-  labs(x = NULL, y = "Power",
-       shape = "Method", linetype = "Method") +
+  scale_linetype_manual(values = c(
+    "solid", "dashed",
+    "dotted"
+  )) +
+  labs(
+    x = NULL, y = "Power",
+    shape = "Method", linetype = "Method"
+  ) +
   theme_minimal(base_size = 9) +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1,
-                                   size = 7))
+  theme(axis.text.x = element_text(
+    angle = 45, hjust = 1,
+    size = 7
+  ))
 
 p2 <- p_data |>
-  ggplot(aes(x = scenario_short, y = coverage,
-             shape = method, linetype = method,
-             group = method)) +
+  ggplot(aes(
+    x = scenario_short, y = coverage,
+    shape = method, linetype = method,
+    group = method
+  )) +
   geom_point(size = 2) +
   geom_line() +
-  geom_hline(yintercept = 0.95, linetype = "dashed",
-             color = "grey50") +
+  geom_hline(
+    yintercept = 0.95, linetype = "dashed",
+    color = "grey50"
+  ) +
   facet_wrap(~k) +
   scale_shape_manual(values = c(16, 17, 15)) +
-  scale_linetype_manual(values = c("solid", "dashed",
-                                   "dotted")) +
-  labs(x = NULL, y = "Coverage",
-       shape = "Method", linetype = "Method") +
+  scale_linetype_manual(values = c(
+    "solid", "dashed",
+    "dotted"
+  )) +
+  labs(
+    x = NULL, y = "Coverage",
+    shape = "Method", linetype = "Method"
+  ) +
   theme_minimal(base_size = 9) +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1,
-                                   size = 7))
+  theme(axis.text.x = element_text(
+    angle = 45, hjust = 1,
+    size = 7
+  ))
 
 gridExtra::grid.arrange(p1, p2, ncol = 2)
 ```
@@ -870,8 +901,10 @@ bal_summary <- bal_data |>
     .groups = "drop"
   )
 bal_diff <- bal_summary |>
-  tidyr::pivot_wider(names_from = balanced,
-                     values_from = c(emp_se, power)) |>
+  tidyr::pivot_wider(
+    names_from = balanced,
+    values_from = c(emp_se, power)
+  ) |>
   mutate(
     int = grepl("_int", base),
     d_se = emp_se_Imbalanced - emp_se_Balanced,
@@ -879,24 +912,32 @@ bal_diff <- bal_summary |>
   )
 
 p3 <- bal_summary |>
-  ggplot(aes(x = base, y = emp_se,
-             fill = balanced)) +
+  ggplot(aes(
+    x = base, y = emp_se,
+    fill = balanced
+  )) +
   geom_col(position = "dodge", width = 0.6) +
   scale_fill_manual(values = c("grey85", "grey45")) +
   labs(x = NULL, y = "Empirical SE", fill = NULL) +
   theme_minimal(base_size = 9) +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1,
-                                   size = 7))
+  theme(axis.text.x = element_text(
+    angle = 45, hjust = 1,
+    size = 7
+  ))
 
 p4 <- bal_summary |>
-  ggplot(aes(x = base, y = power,
-             fill = balanced)) +
+  ggplot(aes(
+    x = base, y = power,
+    fill = balanced
+  )) +
   geom_col(position = "dodge", width = 0.6) +
   scale_fill_manual(values = c("grey85", "grey45")) +
   labs(x = NULL, y = "Power", fill = NULL) +
   theme_minimal(base_size = 9) +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1,
-                                   size = 7))
+  theme(axis.text.x = element_text(
+    angle = 45, hjust = 1,
+    size = 7
+  ))
 
 gridExtra::grid.arrange(p3, p4, ncol = 2)
 ```
@@ -970,8 +1011,10 @@ t1_exc <- dplyr::filter(t1_fr, !int, z > 2)
 t1_exc_cells <- unique(str_replace_all(
   str_remove(t1_exc$scenario, "^H0_"), "_", " "
 ))
-t1_slope <- dplyr::filter(sim_summary_slope_null,
-                          method == "random_slope")
+t1_slope <- dplyr::filter(
+  sim_summary_slope_null,
+  method == "random_slope"
+)
 cond_fixed <- dplyr::filter(
   sim_summary, scenario %in% int_labels, method == "fixed_site"
 )
@@ -1087,8 +1130,10 @@ kable(
 
 ```{r slope-headline, include=FALSE}
 sl_compare <- sim_summary_slope_int |>
-  select(scenario, method, power, coverage, mean_model_se,
-         mean_df) |>
+  select(
+    scenario, method, power, coverage, mean_model_se,
+    mean_df
+  ) |>
   tidyr::pivot_wider(
     names_from = method,
     values_from = c(power, coverage, mean_model_se, mean_df)
@@ -1098,20 +1143,25 @@ sl_cov_gain <- sl_compare$coverage_random_slope -
 sl_pow_loss <- sl_compare$power_random_site -
   sl_compare$power_random_slope
 sl_k10 <- grepl("^K10", sl_compare$scenario)
-sl_slope <- dplyr::filter(sim_summary_slope_int,
-                          method == "random_slope")
+sl_slope <- dplyr::filter(
+  sim_summary_slope_int,
+  method == "random_slope"
+)
 sl_sing <- raw_results |>
-  dplyr::filter(method == "random_slope",
-                scenario %in% sim_summary_slope_int$scenario,
-                !is.na(est)) |>
+  dplyr::filter(
+    method == "random_slope",
+    scenario %in% sim_summary_slope_int$scenario,
+    !is.na(est)
+  ) |>
   dplyr::mutate(
     cover = abs(est - true_trt) <= stats::qt(0.975, df) * se
   ) |>
   dplyr::group_by(scenario, singular) |>
-  dplyr::summarise(mdf = mean(df), cov = mean(cover),
-                   .groups = "drop")
+  dplyr::summarise(
+    mdf = mean(df), cov = mean(cover),
+    .groups = "drop"
+  )
 ```
-
 Table 3 shows both sides of a trade-off. On the plus side, the
 random-slopes model had higher coverage than the misspecified
 random-intercept model in all six scenarios. The gain ranged
