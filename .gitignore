@@ -48,3 +48,9 @@ analysis/report/cache/
 *.synctex.gz
 *.toc
 *.vrb
+**/.claude/settings.local.json
+.zz.*
+.zzc.R
+.zzo.txt
+.zzhud_*
+.graphics/

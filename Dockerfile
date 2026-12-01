@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.4
-# zzcollab Dockerfile v0.1.0
+# zzcollab Dockerfile v0.3.0
 
 # BASE_IMAGE is parsed out of this file by the project Makefile ('make r'
 # derives the profile label from it); keep it even though the FROM below uses
@@ -10,14 +10,16 @@ FROM rocker/verse:4.6.0@sha256:0b50fdee9288723b5a6802502341f0429ab05edb9db04d579
 
 # OCI image labels for reproducibility provenance and tooling integration.
 # base_digest records the resolved sha256 of the rocker base at build time;
-# ppm_snapshot records the dated PPM URL used to pin package binaries.
-LABEL org.opencontainers.image.created="2026-07-05T18:03:53Z" \
-      org.opencontainers.image.licenses="GPL-3.0-or-later" \
-      zzcollab.template.version="0.1.0" \
+# ppm_snapshot records the dated PPM URL used to pin package binaries. The
+# image.created label is deliberately not written here: a timestamp in this
+# file would change its text, and so any hash of it, on every regeneration.
+# 'zzcollab rebuild' adds it as a build-time --label instead.
+LABEL org.opencontainers.image.licenses="GPL-3.0-or-later" \
+      zzcollab.template.version="0.3.0" \
       zzcollab.r.version="4.6.0" \
       zzcollab.base.image="rocker/verse:4.6.0" \
       zzcollab.base.digest="sha256:0b50fdee9288723b5a6802502341f0429ab05edb9db04d57958f49e18d3ea883" \
-      zzcollab.ppm.snapshot="2026-06-29" \
+      zzcollab.ppm.snapshot="2026-11-28" \
       zzcollab.install.mode="renv"
 
 ARG USERNAME=analyst
@@ -25,19 +27,31 @@ ARG DEBIAN_FRONTEND=noninteractive
 
 # RENV_PATHS_LIBRARY is outside the project bind-mount so the baked library
 # is not shadowed at runtime. ZZCOLLAB_AUTO_RESTORE=false disables the
-# startup restore so the image library is authoritative.
+# startup restore so the image library is authoritative. OMP_NUM_THREADS=1
+# runs OpenMP-threaded code (including OpenMP builds of OpenBLAS) serially,
+# so reduction order, and hence floating-point results, does not depend on
+# the host's core count. Override per run if speed matters more than
+# bit-level agreement.
 ENV LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 TZ=UTC \
+    OMP_NUM_THREADS=1 \
     RENV_PATHS_LIBRARY=/opt/renv/library \
     RENV_PATHS_CACHE=/opt/renv/cache \
-    RENV_CONFIG_REPOS_OVERRIDE="https://packagemanager.posit.co/cran/__linux__/noble/2026-06-29" \
+    RENV_CONFIG_REPOS_OVERRIDE="https://packagemanager.posit.co/cran/__linux__/noble/2026-11-28" \
     ZZCOLLAB_CONTAINER=true \
     ZZCOLLAB_INSTALL_MODE=renv \
-    ZZCOLLAB_AUTO_RESTORE=false
+    ZZCOLLAB_AUTO_RESTORE=false \
+    XDG_CACHE_HOME=/tmp
 
-# No additional system dependencies required
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    set -ex && \
+    apt-get update && \
+    apt-get install -y --no-install-recommends \
+        libnlopt-dev && \
+    rm -rf /var/lib/apt/lists/*
 
 # Configure R to use Posit Package Manager for pre-compiled binaries
-RUN echo 'options(repos = c(CRAN = "https://packagemanager.posit.co/cran/__linux__/noble/2026-06-29"))' \
+RUN echo 'options(repos = c(CRAN = "https://packagemanager.posit.co/cran/__linux__/noble/2026-11-28"))' \
         >> /usr/local/lib/R/etc/Rprofile.site && \
     echo 'options(HTTPUserAgent = sprintf("R/%s R (%s)", getRversion(), paste(getRversion(), R.version["platform"], R.version["arch"], R.version["os"])))' \
         >> /usr/local/lib/R/etc/Rprofile.site
@@ -54,9 +68,20 @@ RUN R -e "install.packages(c('languageserver'), Ncpus = max(1L, parallel::detect
 # ~5 min of build). A single tlmgr call fetches them in ~20-30s; the render
 # below then finds everything present and acts as a fast smoke test that also
 # self-heals any package this list omits.
+#
+# lualatex-math and unicode-math are required because quarto renders PDF with
+# lualatex by default, which the warm-up renders below also exercise. The
+# earlier warm-ups covered only pdflatex and xelatex, so the first real
+# 'quarto render --to pdf' was left to install them at run time.
+#
+# tcolorbox, pdfcol, fontawesome5, and luatexbase are Quarto's own PDF
+# template dependencies (callout boxes under lualatex), not exercised by
+# any of the three rmarkdown/bookdown warm-up documents below, which have
+# no callout equivalent. They are pre-installed here but not self-tested
+# by a render the way the rest of this list is.
 RUN <<'WARMUP'
 set -eu
-R -e "tinytex::tlmgr_install(c('amsfonts','booktabs','setspace','multirow','wrapfig','float','colortbl','pdflscape','tabu','varwidth','threeparttable','threeparttablex','environ','trimspaces','ulem','makecell','mathtools','fancyhdr','caption','enumitem','fp','pgf','pgfplots','siunitx','lineno'))"
+R -e "tinytex::tlmgr_install(c('amsfonts','booktabs','setspace','multirow','wrapfig','float','colortbl','pdflscape','tabu','varwidth','threeparttable','threeparttablex','environ','trimspaces','ulem','makecell','mathtools','fancyhdr','caption','enumitem','fp','pgf','pgfplots','siunitx','lineno','lualatex-math','unicode-math','tcolorbox','pdfcol','fontawesome5','luatexbase'))"
 d=/tmp/texwarmup
 mkdir -p "$d"
 cat > "$d/01-report.Rmd" <<'RMD'
@@ -115,9 +140,35 @@ output:
 # Kitchen sink
 Math $\mathcal{N}(\mu, \sigma^2)$.
 RMD
+cat > "$d/03-lualatex.Rmd" <<'RMD'
+---
+title: warm-up lualatex
+output:
+  pdf_document:
+    latex_engine: lualatex
+    extra_dependencies:
+      - unicode-math
+      - amsmath
+---
+# LuaLaTeX
+Math $\mathcal{N}(\mu, \sigma^2)$ and $\sum_{i=1}^{n} x_i^2$.
+RMD
 R -e 'options(tinytex.install_packages = TRUE); for (f in list.files("/tmp/texwarmup", pattern = "[.]Rmd$", full.names = TRUE)) rmarkdown::render(f, quiet = TRUE)'
 rm -rf "$d"
+# Re-open the TeX trees. install_texlive.sh chmods them, but every root-run
+# tlmgr call above rewrites texlive.tlpdb as root-owned 0644, which leaves
+# the non-root user unable to run tlmgr at all. Without this, tinytex's
+# run-time self-heal for any package the list above omits fails with
+# 'open(>/usr/local/texlive/tlpkg/texlive.tlpdb) failed: Permission denied'.
+chmod -R 777 /usr/local/texlive /opt/texlive
 WARMUP
+
+# Disable renv sandbox so rocker's site-library packages (tidyverse, etc.)
+# remain visible alongside the renv project library. Placed after tools_install
+# (which contains the LaTeX WARMUP) to avoid busting its BuildKit cache layer
+# on every config change.
+RUN echo 'options(renv.config.sandbox.enabled = FALSE)' \
+        >> /usr/local/lib/R/etc/Rprofile.site
 
 # Dependency install (self-adapting, INSTALL_MODE=renv). The block
 # below is emitted by generation-time branch on renv.lock presence. In renv
@@ -138,7 +189,24 @@ COPY renv.lock renv.lock
 ARG RENV_LOCK_HASH=unknown
 # renv::init creates the platform-specific library directory structure that
 # renv::restore() requires to link packages from the cache.
-RUN echo "renv.lock hash: ${RENV_LOCK_HASH}" &&     R -e "renv::init(bare=TRUE, force=TRUE, restart=FALSE); renv::restore(exclude = 'renv')"
+# renv itself is restored too, so the project library holds the renv version
+# renv.lock records. Excluding it (as an earlier build-time optimization did)
+# left the snapshot-current renv in the image and triggered a version-mismatch
+# warning at every session start. When the locked renv has no binary at the
+# PPM snapshot it builds from source; that cost is paid only when this layer
+# rebuilds, and renv::record() of a newer version avoids it.
+RUN echo "renv.lock hash: ${RENV_LOCK_HASH}" &&     R -e "renv::init(bare=TRUE, force=TRUE, restart=FALSE); renv::restore()"
+
+# Make the baked renv library discoverable to R sessions started OUTSIDE the
+# project root. 'quarto render analysis/report' (archetype: book) spawns R with
+# the working directory inside analysis/report/, which has no project .Rprofile to
+# source renv/activate.R, so renv never puts /opt/renv/library on .libPaths().
+# Rprofile.site is sourced regardless of cwd, so add the baked library here.
+# Guarded by dir.exists, so non-renv (e.g. minimal) images are unaffected. Does
+# not touch 'Rscript --vanilla' sessions (they skip the site file); the render
+# CI heredoc keeps its own .libPaths() shim for that reason.
+RUN echo 'local({ lib <- Sys.glob(file.path(Sys.getenv("RENV_PATHS_LIBRARY", "/opt/renv/library"), "*", "*", "*"))[1]; if (length(lib) == 1L && !is.na(lib) && nzchar(lib) && dir.exists(lib)) .libPaths(unique(c(lib, .libPaths()))) })' \
+        >> /usr/local/lib/R/etc/Rprofile.site
 
 # Install zzrenvcheck as a validation tool (system library, outside project renv).
 # Installed post-build via make install-zzrenvcheck to avoid GitHub/network

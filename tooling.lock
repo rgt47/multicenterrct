@@ -1,8 +1,8 @@
 {
-  "generated": "2026-07-05T18:03:53Z",
+  "generated": "2026-11-30T03:41:03Z",
   "r_version": "4.6.0",
   "base_image_digest": "sha256:0b50fdee9288723b5a6802502341f0429ab05edb9db04d57958f49e18d3ea883",
-  "ppm_snapshot": "2026-06-29",
+  "ppm_snapshot": "2026-11-28",
   "tools": {
     "zzrenvcheck": {
       "source": "github",

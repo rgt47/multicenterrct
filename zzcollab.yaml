@@ -3,3 +3,6 @@
 
 docker:
   default_profile: analysis
+defaults:
+  archetype: manuscript
+  pdf: "true"
