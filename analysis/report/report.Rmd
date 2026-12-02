@@ -80,7 +80,7 @@ options(scipen = 1, digits = 3)
 Multicenter randomized clinical trials (RCTs) are the standard
 design for confirmatory evaluation of therapeutic
 interventions. These trials enroll participants across several
-clinical sites. This helps them meet recruitment
+clinical sites. This lets them reach practical recruitment
 targets. It also broadens the population base, which helps the
 findings generalize [@iche9; @localio2001adjustments].
 However, the multicenter structure brings several analytic
